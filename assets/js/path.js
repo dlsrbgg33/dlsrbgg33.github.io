@@ -118,7 +118,92 @@
     [.36, .70, .40]
   ];
   let pi = 0;
+  // Camera: the four stops (centre x and zoom), a fixed pitch and position.
+  const mid = [-7.7, -.8, 4.35, 9.9],
+    zo = [1.35, 1.9, 1.9, 2],
+    ph = .2,
+    cp = Math.cos(ph),
+    sp = Math.sin(ph),
+    cy = 4.5,
+    cz = -13.3;
+  // Apples grow on the Apple stretch. Candidate spots on the front of the
+  // fruit trees' canopies are collected while the trees are built; the apples
+  // are placed once every tree exists (see placeApples below).
+  const appleSpots = [],
+    treeSplats = [];
+  // One apple: two red lobes, a highlight, a stem and a leaf.
+  const apple = (x, y, z, q, J) => {
+    const s = .15 + .012 * q,
+      d = (J() - .5) * .05,
+      red = [.84 + d, .13 + d, .12 + d],
+      put = (dx, dy, dz, r, as, an, c) => add(x + dx * s, y + dy * s, z - dz, r * s, as, an, c, 1, 1);
+    for (const k of [-1, 1]) {
+      put(k * .36, .08, 0, .42, 1, 0, red);
+      put(k * .24, -.3, .002, .36, 1, 0, red.map(v => v * .9))
+    }
+    put(-.42, .3, .01, .13, .7, .6, [1, .74, .68]);
+    for (let i = 0; i < 4; i++) put(.03 * i, .62 + i * .2, .012, .1, 1, 0, [.33, .2, .12]);
+    put(.5, 1.08, .014, .3, .42, -.5, [.62, .80, .30]);
+    put(.68, 1.16, .016, .2, .42, -.5, [.70, .86, .38])
+  };
+  // Pick evenly spread spots where the whole apple stays visible: a spot is
+  // skipped if any nearer leaf or trunk splat overlaps the apple's outline as
+  // seen from the overview, the Luma AI stop or the Apple stop, or if the
+  // zoomed Apple view (top) or the overview (right) would cut it. Uses its
+  // own random stream so the rest of the scene is unchanged.
+  const placeApples = () => {
+    let s2 = 5;
+    const J = () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const views = [0, mid[2], mid[3]],
+      occ = [];
+    for (const [i0, i1] of treeSplats)
+      for (let i = i0; i < i1; i++) occ.push(i);
+    const spots = appleSpots.slice();
+    for (let i = spots.length - 1; i > 0; i--) {
+      const j = J() * (i + 1) | 0;
+      [spots[i], spots[j]] = [spots[j], spots[i]]
+    }
+    const placed = [];
+    for (const [x, y, z, q] of spots) {
+      if (placed.some(p => Math.hypot(p[0] - x, p[1] - y) < .72)) continue;
+      const sz = .15 + .012 * q,
+        ay = y + .4 * sz,
+        ar = 1.2 * sz;
+      const hidden = views.some(vx => {
+        const yc = ay - cy,
+          zc = z - cz,
+          w = zc * cp - yc * sp,
+          u = (x - vx) / w,
+          v = (yc * cp + zc * sp) / w;
+        for (const i of occ) {
+          const p = P[i],
+            py = p[1] - cy,
+            pz = p[2] - cz,
+            pw = pz * cp - py * sp;
+          if (pw >= w - .02) continue;
+          if (Math.hypot((p[0] - vx) / pw - u, (py * cp + pz * sp) / pw - v) < ar / w + 1.95 * p[3] / pw) return true
+        }
+        return false
+      });
+      // Also skip apples an edge would cut through: the top edge when the
+      // Apple stop is zoomed in (desktop aspect 2.4) and the right edge of the
+      // overview. Apples wholly outside a view are fine. Same projection as draw().
+      const yc = ay - cy,
+        zc = z - cz,
+        w = zc * cp - yc * sp,
+        fy = 1.13 * zo[3] * 2.4,
+        vy = (yc * cp + zc * sp) / w * fy + .3 * (zo[3] - 1) - .06,
+        ry = ar / w * fy,
+        ux = x / w * 1.13,
+        rx = ar / w * 1.13,
+        cut = (c, r) => c + r > .97 && c - r < 1.03;
+      if (hidden || cut(vy, ry) || cut(ux, rx)) continue;
+      placed.push([x, y]);
+      apple(x, y, z, q, J)
+    }
+  };
   const tree = (x0, z0, q, fruit) => {
+    const i0 = P.length;
     const sg = x0 < E1,
       y0 = hill(x0, z0),
       flat = pan[pi++ % pan.length];
@@ -137,9 +222,10 @@
         n = n.map(v => v / l);
         const li = cl(.42 + .5 * (n[0] * .55 + n[1] * .75 - n[2] * .35));
         add(x0 + a + n[0] * r, y0 + b + n[1] * r * .8, z0 + c + n[2] * r, .15 * q + R() * .07 * q, .6, R() * 3, haze(sg ? jit(flat, .03) : jit(mc([.13, .24, .17], [.60, .68, .28], li), .06), z0), .92, 1);
-        if (fruit && n[2] < -.1 && R() < .13) add(x0 + a + n[0] * r * 1.08, y0 + b + n[1] * r * .86, z0 + c + n[2] * r * 1.12 - .1, .062, 1, 0, jit([.83, .17, .13], .08), 1, 1)
+        if (fruit && n[2] < -.4 && n[1] > -.6) appleSpots.push([x0 + a + n[0] * r, y0 + b + n[1] * r * .8, z0 + c + n[2] * r - .3, q])
       }
     }
+    treeSplats.push([i0, P.length]);
   };
   [
     [-12.6, 3.2, 1.5],
@@ -172,6 +258,7 @@
     [14.6, 4, 1.5, 1],
     [16, 7, 1.9, 1]
   ].forEach(t => tree(...t));
+  placeApples();
   const pic = (u, v, k) => {
     if (k === 10) {
       const d = Math.hypot((u - .5) * 1.6, v - .5);
@@ -323,13 +410,6 @@
     hov = -1;
   const signs = [...view.querySelectorAll('.sign')],
     posts = [-11.75, -3.1, 1.75, 7.05];
-  const mid = [-7.7, -.8, 4.35, 9.9],
-    zo = [1.35, 1.9, 1.9, 2],
-    ph = .2,
-    cp = Math.cos(ph),
-    sp = Math.sin(ph),
-    cy = 4.5,
-    cz = -13.3;
   const size = () => {
     const d = Math.min(devicePixelRatio || 1, 2);
     W = cv.width = Math.max(1, cv.clientWidth * d);
@@ -389,7 +469,12 @@
       Y[i] = y * cp + z * sp;
       const w = Z[i] = z * cp - y * sp;
       AL[i] = al;
-      const k = key[i] = 65535 - Math.max(0, Math.min(65535, w * 1000 | 0));
+      // Depth sort key. The sound-wave bars and the picture that forms out of
+      // noise are coplanar, and only their height animates; keying them on the
+      // animated height made them swap order every frame and flicker, so they
+      // are keyed on their rest height instead.
+      const ws = kd === 4 ? z * cp - (.75 - cy) * sp : kd === 2 ? z * cp - (A[a + 1] - cy) * sp : w;
+      const k = key[i] = 65535 - Math.max(0, Math.min(65535, ws * 1000 | 0));
       cnt[k + 1]++
     }
     for (let i = 1; i < 65537; i++) cnt[i] += cnt[i - 1];
