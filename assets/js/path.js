@@ -389,7 +389,12 @@
       Y[i] = y * cp + z * sp;
       const w = Z[i] = z * cp - y * sp;
       AL[i] = al;
-      const k = key[i] = 65535 - Math.max(0, Math.min(65535, w * 1000 | 0));
+      // Depth sort key. The sound-wave bars and the picture that forms out of
+      // noise are coplanar, and only their height animates; keying them on the
+      // animated height made them swap order every frame and flicker, so they
+      // are keyed on their rest height instead.
+      const ws = kd === 4 ? z * cp - (.75 - cy) * sp : kd === 2 ? z * cp - (A[a + 1] - cy) * sp : w;
+      const k = key[i] = 65535 - Math.max(0, Math.min(65535, ws * 1000 | 0));
       cnt[k + 1]++
     }
     for (let i = 1; i < 65537; i++) cnt[i] += cnt[i - 1];

@@ -309,10 +309,12 @@ float a=k.a*smoothstep(.02,.55,exp(-3.2*dot(d,d)));if(a<.01)discard;gl_FragColor
         y = A[a + 1],
         z = A[a + 2],
         al = A[a + 9],
-        li = 1;
+        li = 1,
+        vs1 = 0;
       if (mode === 1) {
         let s = (fr[i] - T * .42) % K;
         if (s < 0) s += K;
+        vs1 = s;
         x += -2.5 + s * 1.45;
         y += 2.0 + s * .52;
         z += s * 1.5;
@@ -340,7 +342,13 @@ float a=k.a*smoothstep(.02,.55,exp(-3.2*dot(d,d)));if(a<.01)discard;gl_FragColor
       const w = Z[i] = x * sn + z * cs;
       AL[i] = al;
       LI[i] = li;
-      const k = key[i] = 65535 - Math.max(0, Math.min(65535, w * 700 | 0));
+      // Depth sort key. The flat modes (image, video, audio) sort by unrotated scene
+      // depth so nearly coplanar splats keep their order while the camera sways
+      // (sorting by view depth made them swap every frame and flicker). In video
+      // the frame offset is quantised on its own so frames stay layered. The full
+      // 3D scene keeps true view depth.
+      const d = mode === 1 && e === 1 ? ((A[a + 2] * fit1 + 9) * 700 | 0) + (vs1 * 1.5 * fit1 * 700 | 0) : (mode === 3 ? w : z) * 700 | 0;
+      const k = key[i] = 65535 - Math.max(0, Math.min(65535, d));
       cnt[k + 1]++
     }
     for (let i = 1; i < 65537; i++) cnt[i] += cnt[i - 1];
