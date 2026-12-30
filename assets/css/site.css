@@ -53,6 +53,12 @@ p { margin: 0; text-wrap: pretty; }
 .hero .copy { top: clamp(58px, 9svh, 96px); }
 .hero h1 { font: 700 clamp(54px, min(12.5vw, 17svh), 128px)/.9 var(--display); letter-spacing: -.045em; margin: 0 0 18px -.04em; }
 .hero .copy p { max-width: 35em; font-size: 18px; line-height: 1.45; }
+/* Two statements: the role starts on its own line after a small gap. The
+   no-break spaces in index.html keep the last word of each from sitting alone
+   and keep "Luma AI" together. */
+.hero .copy p + p { margin-top: .5em; }
+/* Wide screens: each statement may run on one line instead of wrapping. */
+@media (min-width: 1100px) { .hero .copy p { max-width: 52em; } }
 .hero .ctl { bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .modes { display: flex; background: #fff; border-radius: 8px; padding: 4px; }
 .modes button { font: 500 15px/1 var(--sans); color: var(--ink); background: none; border: 0; border-radius: 5px; padding: 10px 14px; cursor: pointer; white-space: nowrap; }

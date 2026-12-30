@@ -238,7 +238,7 @@ float a=k.a*smoothstep(.02,.55,exp(-3.2*dot(d,d)));if(a<.01)discard;gl_FragColor
   const measure = () => {
     const r = hero.getBoundingClientRect();
     if (!r.height) return;
-    const top = 1 - 2 * (copyEl.getBoundingClientRect().bottom - r.top + 16) / r.height,
+    const top = 1 - 2 * (copyEl.getBoundingClientRect().bottom - r.top + 24) / r.height,
       bot = 1 - 2 * (ctlEl.getBoundingClientRect().top - r.top - 12) / r.height;
     const sc = Math.max(.35, Math.min(1, (top - bot) / 2 / H0));
     const lo = bot + H0 * sc,
